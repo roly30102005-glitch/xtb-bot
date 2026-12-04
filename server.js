@@ -136,7 +136,7 @@ class XTBClient {
       if (!creds.userId || !creds.password) {
         throw new Error('Lipsesc numărul de cont și parola XTB');
       }
-      const url = WS_URL[state.config.mode === 'real' ? 'real' : 'demo'];
+      const url = process.env.XTB_WS_URL || WS_URL[state.config.mode === 'real' ? 'real' : 'demo'];
       await this.openSocket(url);
       await this.send('login', { userId: creds.userId, password: creds.password }, 20000);
       this.loggedIn = true;
@@ -144,6 +144,7 @@ class XTBClient {
       this.backoff = 2000;
       log(`Conectat la XTB — cont ${state.config.mode === 'real' ? 'REAL' : 'DEMO'}`);
       this.startPing();
+      setTimeout(() => { if (state.botRunning) runCycle(); }, 2000);
     } catch (e) {
       this.lastError = e.message;
       log('Eroare conectare XTB: ' + e.message);
@@ -460,6 +461,8 @@ async function syncPositions() {
   for (const key of Object.keys(state.positions)) {
     const order = Number(key);
     if (!openMap.has(order)) {
+      // pozițiile proaspăt deschise pot apărea cu întârziere în getTrades
+      if (Date.now() - (state.positions[key].openedAt || 0) < 120000) continue;
       const rec = await findClosedRecord(order);
       recordClose(state.positions[key], rec);
       delete state.positions[key];
