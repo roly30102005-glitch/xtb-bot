@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XTB Bot</title>
+<style>
+  :root{
+    --bg:#0b0f14; --panel:#121820; --panel2:#161e28; --line:#233040;
+    --txt:#e6edf5; --muted:#8aa0b8; --green:#2ee6a8; --red:#ff5d6c;
+    --amber:#ffc247; --blue:#5aa9ff;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  a{color:var(--blue)}
+  .wrap{max-width:1200px;margin:0 auto;padding:18px}
+  header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}
+  .brand{display:flex;align-items:center;gap:10px}
+  .logo{width:38px;height:38px;border-radius:10px;background:linear-gradient(135deg,#2ee6a8,#5aa9ff);display:grid;place-items:center;font-weight:800;color:#04121a}
+  h1{font-size:18px;margin:0;letter-spacing:.2px}
+  .sub{color:var(--muted);font-size:12px}
+  .pill{display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:600;border:1px solid var(--line);background:var(--panel)}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+  .dot.on{background:var(--green);box-shadow:0 0 8px var(--green)}
+  .dot.off{background:var(--red)}
+  .dot.wait{background:var(--amber)}
+  .grid{display:grid;gap:14px}
+  .cards{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px}
+  .card .k{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.6px}
+  .card .v{font-size:24px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums}
+  .card .s{color:var(--muted);font-size:12px;margin-top:2px}
+  .green{color:var(--green)} .red{color:var(--red)} .amber{color:var(--amber)} .blue{color:var(--blue)}
+  .cols{grid-template-columns:1.4fr 1fr}
+  @media(max-width:900px){.cols{grid-template-columns:1fr}}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+  .panel h2{font-size:13px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted);margin:0;padding:13px 16px;border-bottom:1px solid var(--line)}
+  .panel .body{padding:14px 16px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:9px 10px;text-align:left;border-bottom:1px solid rgba(35,48,64,.6);white-space:nowrap}
+  th{color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+  tr:last-child td{border-bottom:none}
+  .num{font-variant-numeric:tabular-nums;text-align:right}
+  .tag{display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700}
+  .tag.buy{background:rgba(46,230,168,.14);color:var(--green)}
+  .tag.sell{background:rgba(255,93,108,.14);color:var(--red)}
+  .tag.dim{background:rgba(138,160,184,.14);color:var(--muted)}
+  button{cursor:pointer;border:1px solid var(--line);background:var(--panel2);color:var(--txt);padding:9px 14px;border-radius:9px;font-weight:600;font-size:13px}
+  button:hover{border-color:#3a4d63}
+  button.primary{background:linear-gradient(135deg,#2ee6a8,#28c9a0);color:#04121a;border:none}
+  button.danger{background:rgba(255,93,108,.12);border-color:rgba(255,93,108,.4);color:#ff8b96}
+  button.sm{padding:5px 9px;font-size:12px;border-radius:7px}
+  input,select{background:#0d131a;border:1px solid var(--line);color:var(--txt);padding:9px 11px;border-radius:9px;font-size:13px;width:100%}
+  label{display:block;font-size:12px;color:var(--muted);margin-bottom:5px}
+  .field{margin-bottom:11px}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .row>*{flex:1;min-width:130px}
+  .logs{max-height:260px;overflow:auto;font-family:ui-monospace,Consolas,monospace;font-size:11.5px;line-height:1.7;color:#9fb3c8}
+  .logs div{border-bottom:1px solid rgba(35,48,64,.4);padding:2px 0}
+  .banner{border:1px solid rgba(255,194,71,.35);background:rgba(255,194,71,.08);color:#ffd27d;padding:11px 14px;border-radius:11px;font-size:13px;margin-bottom:14px}
+  .banner.real{border-color:rgba(255,93,108,.45);background:rgba(255,93,108,.1);color:#ff9aa4}
+  .empty{color:var(--muted);font-size:13px;padding:8px 0}
+  .flex{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .spacer{flex:1}
+  .hide{display:none!important}
+  .err{color:#ff9aa4;font-size:12px;margin-top:6px}
+  .ok{color:var(--green);font-size:12px;margin-top:6px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo">X</div>
+      <div>
+        <h1>XTB Bot</h1>
+        <div class="sub" id="subline">Se încarcă…</div>
+      </div>
+    </div>
+    <div class="flex">
+      <span class="pill"><span class="dot" id="connDot"></span><span id="connTxt">Deconectat</span></span>
+      <button id="btnToggle" class="primary">Pornește</button>
+    </div>
+  </header>
+
+  <div id="realBanner" class="banner real hide">⚠️ Rulezi pe cont <b>REAL</b>. Banii sunt reali. Poți opri oricând din butonul de sus.</div>
+  <div id="demoBanner" class="banner">Rulează pe cont <b>DEMO</b> — bani virtuali. Trecerea pe real se face doar din setări, conștient fiind de risc.</div>
+  <div id="setupBanner" class="banner hide" style="border-color:rgba(90,169,255,.4);background:rgba(90,169,255,.08);color:#a9d2ff">
+    Completează datele contului XTB mai jos ca să pornesc botul. Folosește un cont <b>DEMO</b> la început.
+  </div>
+
+  <div class="grid cards" style="margin-bottom:14px">
+    <div class="card"><div class="k">Equity</div><div class="v" id="equity">—</div><div class="s" id="balance">—</div></div>
+    <div class="card"><div class="k">P&L azi</div><div class="v" id="dayPnl">—</div><div class="s" id="dayPnlPct">—</div></div>
+    <div class="card"><div class="k">Poziții deschise</div><div class="v" id="posCount">0</div><div class="s" id="marginFree">—</div></div>
+    <div class="card"><div class="k">Total tranzacții</div><div class="v" id="tradeCount">0</div><div class="s" id="winRate">—</div></div>
+    <div class="card"><div class="k">P&L total</div><div class="v" id="totalPnl">—</div><div class="s" id="lastCycle">—</div></div>
+  </div>
+
+  <div class="grid cols" style="margin-bottom:14px">
+    <div class="panel">
+      <h2>Poziții deschise</h2>
+      <div class="body" style="padding:0">
+        <table>
+          <thead><tr><th>Simbol</th><th>Direcție</th><th class="num">Volum</th><th class="num">Intrare</th><th class="num">SL</th><th class="num">TP</th><th class="num">P&L</th><th></th></tr></thead>
+          <tbody id="posBody"><tr><td colspan="8" class="empty">Nicio poziție deschisă.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Setări bot</h2>
+      <div class="body">
+        <div class="field"><label>Simboluri (separate prin virgulă)</label><input id="cfgSymbols" placeholder="EURUSD, XAUUSD, US30"></div>
+        <div class="row">
+          <div class="field"><label>Risc / tranzacție (%)</label><input id="cfgRisk" type="number" step="0.1" min="0.05" max="5"></div>
+          <div class="field"><label>Max poziții</label><input id="cfgMaxPos" type="number" min="1" max="10"></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>Scor minim</label><input id="cfgScore" type="number" min="40" max="95"></div>
+          <div class="field"><label>Spread max (%)</label><input id="cfgSpread" type="number" step="0.01" min="0.01" max="2"></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>Stop loss (× ATR)</label><input id="cfgSl" type="number" step="0.1" min="0.3" max="10"></div>
+          <div class="field"><label>Take profit (× ATR)</label><input id="cfgTp" type="number" step="0.1" min="0.3" max="20"></div>
+        </div>
+        <div class="row">
+          <div class="field"><label>Limită pierdere / zi (%)</label><input id="cfgDaily" type="number" step="0.5" min="0.5" max="20"></div>
+          <div class="field"><label>Închidere automată (ore)</label><input id="cfgHold" type="number" min="1" max="720"></div>
+        </div>
+        <div class="flex" style="margin-top:4px">
+          <button class="primary" id="btnSaveCfg">Salvează setările</button>
+          <button id="btnCloseAll" class="danger">Închide tot</button>
+        </div>
+        <div id="cfgMsg"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid cols" style="margin-bottom:14px">
+    <div class="panel">
+      <h2>Scanare piață</h2>
+      <div class="body" style="padding:0">
+        <table>
+          <thead><tr><th>Simbol</th><th class="num">Preț</th><th class="num">Scor</th><th>Semnal</th><th class="num">RSI</th><th class="num">Spread</th><th>Stare</th></tr></thead>
+          <tbody id="scanBody"><tr><td colspan="7" class="empty">Aștept date…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Cont XTB</h2>
+      <div class="body">
+        <div class="field"><label>Număr cont (xStation5)</label><input id="accUser" placeholder="ex. 12345678" autocomplete="off"></div>
+        <div class="field"><label>Parolă cont trading</label><input id="accPass" type="password" placeholder="parola contului XTB" autocomplete="new-password"></div>
+        <div class="field"><label>Tip cont</label>
+          <select id="accMode"><option value="demo">DEMO (bani virtuali)</option><option value="real">REAL (bani reali)</option></select>
+        </div>
+        <div class="flex">
+          <button class="primary" id="btnSaveAcc">Salvează și conectează</button>
+          <button id="btnDisc">Deconectează</button>
+        </div>
+        <div id="accMsg"></div>
+        <div class="sub" style="margin-top:10px">Datele sunt păstrate doar pe serverul tău. Nu le trimit nicăieri altundeva.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid cols">
+    <div class="panel">
+      <h2>Istoric tranzacții</h2>
+      <div class="body" style="padding:0">
+        <table>
+          <thead><tr><th>Simbol</th><th>Direcție</th><th class="num">Volum</th><th class="num">Intrare</th><th class="num">Ieșire</th><th class="num">P&L</th><th>Închis</th></tr></thead>
+          <tbody id="histBody"><tr><td colspan="7" class="empty">Nicio tranzacție închisă.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Jurnal</h2>
+      <div class="body"><div class="logs" id="logs"></div></div>
+    </div>
+  </div>
+
+  <div class="sub" style="margin:16px 0 4px;text-align:center">XTB Bot · trend & momentum (EMA 20/50 + RSI + ATR) · rulează pe server, 24/7</div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let ACCESS = localStorage.getItem('xtb_access') || '';
+let lastState = null;
+
+function fmt(n, d = 2) {
+  if (n === null || n === undefined || isNaN(n)) return '—';
+  return Number(n).toLocaleString('ro-RO', { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+function money(n) {
+  if (n === null || n === undefined || isNaN(n)) return '—';
+  const c = (lastState && lastState.account && lastState.account.currency) || '';
+  return (n >= 0 ? '' : '−') + fmt(Math.abs(n), 2) + ' ' + c;
+}
+function pnlClass(n) { return n > 0 ? 'green' : n < 0 ? 'red' : ''; }
+
+async function api(path, opts = {}) {
+  const headers = Object.assign({ 'Content-Type': 'application/json' }, opts.headers || {});
+  if (ACCESS) headers['x-access-code'] = ACCESS;
+  const res = await fetch(path, { ...opts, headers });
+  if (res.status === 401) {
+    const code = prompt('Cod de acces:');
+    if (code) { ACCESS = code; localStorage.setItem('xtb_access', code); return api(path, opts); }
+    throw new Error('Acces refuzat');
+  }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || 'Eroare server');
+  return data;
+}
+
+function render(s) {
+  lastState = s;
+
+  $('connDot').className = 'dot ' + (s.connected ? 'on' : (s.connecting ? 'wait' : 'off'));
+  $('connTxt').textContent = s.connected ? ('Conectat · ' + (s.mode === 'real' ? 'REAL' : 'DEMO')) : (s.connecting ? 'Se conectează…' : 'Deconectat');
+  $('subline').textContent = s.connected
+    ? ('Cont XTB · ' + (s.mode === 'real' ? 'bani reali' : 'bani virtuali'))
+    : (s.lastError ? 'Ultima eroare: ' + s.lastError : 'Completează datele contului');
+
+  $('realBanner').classList.toggle('hide', s.mode !== 'real');
+  $('demoBanner').classList.toggle('hide', s.mode === 'real');
+  $('setupBanner').classList.toggle('hide', s.hasCredentials);
+
+  $('btnToggle').textContent = s.botRunning ? 'Oprește' : 'Pornește';
+  $('btnToggle').className = s.botRunning ? 'danger' : 'primary';
+
+  const a = s.account;
+  $('equity').textContent = a ? money(a.equity) : '—';
+  $('balance').textContent = a ? ('Sold: ' + money(a.balance)) : 'Fără date de cont';
+  const dp = s.stats.dayPnl || 0;
+  $('dayPnl').textContent = a ? money(dp) : '—';
+  $('dayPnl').className = 'v ' + pnlClass(dp);
+  const base = s.stats.dayStartEquity || (a && a.equity) || 0;
+  $('dayPnlPct').textContent = base ? ((dp / base) * 100).toFixed(2) + '% din equity' : '—';
+
+  $('posCount').textContent = s.positions.length;
+  $('marginFree').textContent = a ? ('Marjă liberă: ' + money(a.marginFree)) : '—';
+  $('tradeCount').textContent = s.stats.trades || 0;
+  const wr = s.stats.trades ? Math.round((s.stats.wins / s.stats.trades) * 100) : 0;
+  $('winRate').textContent = s.stats.trades ? (wr + '% câștigate') : '—';
+  $('totalPnl').textContent = money(s.stats.pnl || 0);
+  $('totalPnl').className = 'v ' + pnlClass(s.stats.pnl || 0);
+  $('lastCycle').textContent = s.lastCycle ? ('Ultima scanare: ' + new Date(s.lastCycle).toLocaleTimeString('ro-RO')) : 'Încă nu a rulat';
+
+  // poziții
+  const pb = $('posBody');
+  if (!s.positions.length) {
+    pb.innerHTML = '<tr><td colspan="8" class="empty">Nicio poziție deschisă.</td></tr>';
+  } else {
+    pb.innerHTML = s.positions.map(p => {
+      const buy = p.cmd === 0;
+      return `<tr>
+        <td><b>${p.symbol}</b></td>
+        <td><span class="tag ${buy ? 'buy' : 'sell'}">${buy ? 'BUY' : 'SELL'}</span></td>
+        <td class="num">${fmt(p.volume, 2)}</td>
+        <td class="num">${fmt(p.openPrice, 5)}</td>
+        <td class="num">${fmt(p.sl, 5)}</td>
+        <td class="num">${fmt(p.tp, 5)}</td>
+        <td class="num ${pnlClass(p.profit)}">${fmt(p.profit, 2)}</td>
+        <td><button class="sm danger" onclick="closePos(${p.order})">Închide</button></td>
+      </tr>`;
+    }).join('');
+  }
+
+  // scanare
+  const sb = $('scanBody');
+  const entries = Object.entries(s.scan || {});
+  if (!entries.length) {
+    sb.innerHTML = '<tr><td colspan="7" class="empty">Aștept prima scanare…</td></tr>';
+  } else {
+    sb.innerHTML = entries.map(([sym, v]) => {
+      if (v.error && v.price === undefined) {
+        return `<tr><td><b>${sym}</b></td><td class="num">—</td><td class="num">—</td><td><span class="tag dim">—</span></td><td class="num">—</td><td class="num">—</td><td class="sub">${v.error}</td></tr>`;
+      }
+      const buy = v.dir === 'buy';
+      let stare = 'Așteaptă';
+      if (v.opened) stare = '<span class="green">Deschis</span>';
+      else if (v.hasPosition) stare = 'Are poziție';
+      else if (v.canTrade) stare = '<span class="amber">Semnal valid</span>';
+      else if (v.error) stare = '<span class="red">' + v.error + '</span>';
+      else stare = 'Fără semnal';
+      return `<tr>
+        <td><b>${sym}</b></td>
+        <td class="num">${fmt(v.price, 5)}</td>
+        <td class="num">${v.score ?? '—'}</td>
+        <td><span class="tag ${buy ? 'buy' : 'sell'}">${buy ? 'LONG' : 'SHORT'}</span></td>
+        <td class="num">${v.rsi ?? '—'}</td>
+        <td class="num">${v.spreadPct ?? '—'}%</td>
+        <td class="sub">${stare}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  // istoric
+  const hb = $('histBody');
+  if (!s.history || !s.history.length) {
+    hb.innerHTML = '<tr><td colspan="7" class="empty">Nicio tranzacție închisă.</td></tr>';
+  } else {
+    hb.innerHTML = s.history.map(h => {
+      const buy = h.cmd === 0;
+      return `<tr>
+        <td><b>${h.symbol}</b></td>
+        <td><span class="tag ${buy ? 'buy' : 'sell'}">${buy ? 'BUY' : 'SELL'}</span></td>
+        <td class="num">${fmt(h.volume, 2)}</td>
+        <td class="num">${fmt(h.openPrice, 5)}</td>
+        <td class="num">${fmt(h.closePrice, 5)}</td>
+        <td class="num ${pnlClass(h.profit)}">${fmt(h.profit, 2)}</td>
+        <td class="sub">${h.closedAt ? new Date(h.closedAt).toLocaleString('ro-RO', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—'}</td>
+      </tr>`;
+    }).join('');
+  }
+
+  // logs
+  $('logs').innerHTML = (s.logs || []).map(l => `<div>${l}</div>`).join('');
+
+  // config (doar prima încărcare, ca să nu suprascriem ce tastează)
+  if (!window.__cfgLoaded) {
+    const c = s.config;
+    $('cfgSymbols').value = (c.symbols || []).join(', ');
+    $('cfgRisk').value = c.riskPct;
+    $('cfgMaxPos').value = c.maxPositions;
+    $('cfgScore').value = c.minScore;
+    $('cfgSpread').value = c.maxSpreadPct;
+    $('cfgSl').value = c.slAtr;
+    $('cfgTp').value = c.tpAtr;
+    $('cfgDaily').value = c.dailyLossPct;
+    $('cfgHold').value = c.maxHoldHours;
+    $('accMode').value = c.mode;
+    window.__cfgLoaded = true;
+  }
+}
+
+async function refresh() {
+  try {
+    const s = await api('/api/state');
+    render(s);
+  } catch (e) {
+    $('connDot').className = 'dot off';
+    $('connTxt').textContent = 'Eroare: ' + e.message;
+  }
+}
+
+window.closePos = async function (order) {
+  if (!confirm('Închizi poziția #' + order + '?')) return;
+  try { await api('/api/close-position', { method: 'POST', body: JSON.stringify({ order }) }); refresh(); }
+  catch (e) { alert(e.message); }
+};
+
+$('btnToggle').onclick = async () => {
+  try { await api('/api/toggle-bot', { method: 'POST' }); refresh(); }
+  catch (e) { alert(e.message); }
+};
+
+$('btnSaveCfg').onclick = async () => {
+  const body = {
+    symbols: $('cfgSymbols').value,
+    riskPct: $('cfgRisk').value,
+    maxPositions: $('cfgMaxPos').value,
+    minScore: $('cfgScore').value,
+    maxSpreadPct: $('cfgSpread').value,
+    slAtr: $('cfgSl').value,
+    tpAtr: $('cfgTp').value,
+    dailyLossPct: $('cfgDaily').value,
+    maxHoldHours: $('cfgHold').value,
+  };
+  try {
+    await api('/api/config', { method: 'POST', body: JSON.stringify(body) });
+    $('cfgMsg').className = 'ok';
+    $('cfgMsg').textContent = 'Setările au fost salvate.';
+    setTimeout(() => { $('cfgMsg').textContent = ''; }, 3000);
+    refresh();
+  } catch (e) {
+    $('cfgMsg').className = 'err';
+    $('cfgMsg').textContent = e.message;
+  }
+};
+
+$('btnCloseAll').onclick = async () => {
+  if (!confirm('Închizi TOATE pozițiile deschise?')) return;
+  try { await api('/api/close-all', { method: 'POST' }); refresh(); }
+  catch (e) { alert(e.message); }
+};
+
+$('btnSaveAcc').onclick = async () => {
+  const userId = $('accUser').value.trim();
+  const password = $('accPass').value;
+  const mode = $('accMode').value;
+  if (!userId || !password) { $('accMsg').className = 'err'; $('accMsg').textContent = 'Completează contul și parola.'; return; }
+  if (mode === 'real' && !confirm('Sigur vrei cont REAL? Se tranzacționează cu bani reali.')) return;
+  try {
+    await api('/api/credentials', { method: 'POST', body: JSON.stringify({ userId, password, mode }) });
+    $('accMsg').className = 'ok';
+    $('accMsg').textContent = 'Salvat. Mă conectez…';
+    $('accPass').value = '';
+    setTimeout(refresh, 1500);
+  } catch (e) {
+    $('accMsg').className = 'err';
+    $('accMsg').textContent = e.message;
+  }
+};
+
+$('btnDisc').onclick = async () => {
+  try { await api('/api/disconnect', { method: 'POST' }); refresh(); }
+  catch (e) { alert(e.message); }
+};
+
+refresh();
+setInterval(refresh, 3000);
+</script>
+</body>
+</html>
