@@ -19,9 +19,25 @@ app.use(express.json({ limit: '64kb' }));
 const CMD = { BUY: 0, SELL: 1 };
 const TYPE = { OPEN: 0, CLOSE: 2, MODIFY: 3 };
 const WS_URL = {
-  demo: 'wss://ws.xtb.com/demo',
-  real: 'wss://ws.xtb.com/real',
+  demo: ['wss://ws.xapi.pro/demo'],
+  real: ['wss://ws.xapi.pro/real'],
 };
+
+// traduce codurile xAPI în mesaje clare pentru utilizator
+function friendlyXtbError(msg) {
+  const text = String(msg || '');
+  const map = [
+    [/BE004/i, 'XTB a refuzat conectarea: contul nu are acces API activat („Login disabled"). Folosește un cont CFD demo creat în aplicația xStation5 / mobilă.'],
+    [/BE005/i, 'Număr de cont sau parolă greșită. Parola este cea a contului XTB (nu parola de email).'],
+    [/EX017/i, 'Contul aparține altei platforme XTB. Botul are nevoie de un cont CFD (xStation5), nu de unul de investiții.'],
+    [/BE006/i, 'Piața este închisă pentru acest instrument.'],
+    [/BE009/i, 'Fonduri insuficiente în cont.'],
+    [/401|403|404|Unexpected server response/i, 'Serverul XTB nu a răspuns. Verifică internetul și încearcă din nou.'],
+    [/timeout/i, 'XTB nu a răspuns la timp. Verifică internetul și încearcă din nou.'],
+  ];
+  for (const [re, friendly] of map) if (re.test(text)) return friendly;
+  return text;
+}
 
 // ============ CONFIG IMPLICIT ============
 const DEFAULT_CONFIG = {
@@ -136,9 +152,29 @@ class XTBClient {
       if (!creds.userId || !creds.password) {
         throw new Error('Lipsesc numărul de cont și parola XTB');
       }
-      const url = process.env.XTB_WS_URL || WS_URL[state.config.mode === 'real' ? 'real' : 'demo'];
-      await this.openSocket(url);
-      await this.send('login', { userId: creds.userId, password: creds.password }, 20000);
+      const configured = process.env.XTB_WS_URL;
+      const urls = configured
+        ? [configured]
+        : WS_URL[state.config.mode === 'real' ? 'real' : 'demo'];
+      let lastErr = null;
+      let ok = false;
+      for (const url of urls) {
+        try {
+          await this.openSocket(url);
+          await this.send('login', { userId: creds.userId, password: creds.password }, 20000);
+          ok = true;
+          log(`Server xAPI: ${url}`);
+          break;
+        } catch (e) {
+          lastErr = e;
+          log(`Server ${url} nu a răspuns: ${e.message}`);
+          try { this.ws && this.ws.terminate(); } catch (_) {}
+          this.connected = false;
+          // eroare de cont/parolă/API: nu are rost să încercăm alt server
+          if (/login or password|userPasswordCheck|BE00|EX017|account/i.test(e.message)) break;
+        }
+      }
+      if (!ok) throw lastErr || new Error('Niciun server xAPI disponibil');
       this.loggedIn = true;
       this.lastError = null;
       this.backoff = 2000;
@@ -146,8 +182,8 @@ class XTBClient {
       this.startPing();
       setTimeout(() => { if (state.botRunning) runCycle(); }, 2000);
     } catch (e) {
-      this.lastError = e.message;
-      log('Eroare conectare XTB: ' + e.message);
+      this.lastError = friendlyXtbError(e.message);
+      log('Eroare conectare XTB: ' + this.lastError);
       this.scheduleReconnect();
     } finally {
       this.connecting = false;
